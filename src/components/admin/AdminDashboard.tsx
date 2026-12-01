@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type {
   Court,
   Game,
@@ -463,6 +464,22 @@ export default function AdminDashboard({
 
           {/* Auto-Sync Control + Staff Switcher */}
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void refreshAll()}
+              disabled={loading}
+              title="Refresh queue and approvals now"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3 text-xs font-semibold text-emerald-50/85 transition hover:bg-white/10 hover:text-white disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+              <span className="hidden md:inline">Refresh</span>
+            </button>
+            <Link
+              href="/player"
+              className="inline-flex min-h-10 items-center rounded-xl border border-white/20 bg-white/5 px-3 text-xs font-semibold text-emerald-50/85 transition hover:bg-white/10 hover:text-white"
+            >
+              Player sign-up
+            </Link>
             <button
               type="button"
               onClick={() => setAutoSync((s) => !s)}

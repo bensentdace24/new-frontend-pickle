@@ -5,6 +5,9 @@ import type {
   JoinQueuePayload,
   Matchup,
   Player,
+  PlayerQueueStatus,
+  PlayerRegistrationResult,
+  PlayerSelfRegistration,
   QueueEntry,
 } from "@/types/pickleball";
 
@@ -53,6 +56,18 @@ export const authApi = {
 export const dashboardApi = {
   snapshot: (includeDetails = false) =>
     request<DashboardSnapshot>(`/api/dashboard${includeDetails ? "?details=1" : ""}`),
+};
+
+export const playerApi = {
+  selfRegister: (payload: PlayerSelfRegistration) =>
+    request<PlayerRegistrationResult>("/api/player/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  status: (token: string) =>
+    request<PlayerQueueStatus>(`/api/player/status/${encodeURIComponent(token)}`, {
+      cache: "no-store",
+    }),
 };
 
 export const courtsApi = {

@@ -105,6 +105,48 @@ export interface JoinQueuePayload {
   auto_approve?: boolean;
 }
 
+export interface PlayerSelfRegistration {
+  name: string;
+  phone?: string;
+  skill_level: Exclude<SkillLevel, "pro">;
+  match_type: MatchType;
+}
+
+export interface PlayerRegistrationResult {
+  id: number;
+  queue_number: number | null;
+  status: "pending";
+  player: {
+    id: number;
+    name: string;
+    qr_token: string;
+  };
+}
+
+export interface PlayerQueueStatus {
+  player: {
+    id: number;
+    name: string;
+    skill_level: SkillLevel;
+  };
+  queue: {
+    id: number;
+    queue_number: number | null;
+    status: "pending" | "waiting" | "called" | "playing" | "completed" | "cancelled";
+    position: number | null;
+    estimated_minutes: number | null;
+    match_type: MatchType;
+    game?: {
+      court?: { name?: string } | null;
+    } | null;
+  } | null;
+  matchup: {
+    position?: number | null;
+    estimated_minutes?: number | null;
+  } | null;
+  active_courts: { id: number; name: string }[];
+}
+
 export interface AnalyticsData {
   total_players: number;
   completed_games: number;

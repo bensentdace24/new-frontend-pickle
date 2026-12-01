@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Activity } from "lucide-react";
+import Link from "next/link";
 
 export default function LoginForm({ message }: { message?: string }) {
   const [email, setEmail] = useState("");
@@ -49,6 +50,13 @@ export default function LoginForm({ message }: { message?: string }) {
         <p className="mb-6 text-sm leading-6 text-slate-500">
           Sign in with your pickleball queue staff account to open the court dashboard.
         </p>
+
+        <Link
+          href="/player"
+          className="mb-6 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-800/20 bg-emerald-50 px-4 text-sm font-bold text-emerald-900 transition hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        >
+          Register or check in as a player
+        </Link>
 
         <form className="space-y-4" onSubmit={submit}>
           <label className="block space-y-1.5 text-sm font-semibold text-slate-700">

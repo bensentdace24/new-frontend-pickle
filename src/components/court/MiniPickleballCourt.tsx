@@ -1,13 +1,20 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import type { CourtStatus, GamePlayer, RallyMode } from "@/types/pickleball";
+import type { CourtStatus, Player, RallyMode } from "@/types/pickleball";
+
+export interface MiniCourtPlayer {
+  id: number;
+  player_id: number;
+  side: 0 | 1;
+  player: Pick<Player, "name" | "skill_level" | "wins" | "losses">;
+}
 
 interface MiniPickleballCourtProps {
   courtId: number;
   status: CourtStatus;
   rallyMode?: RallyMode;
-  players?: GamePlayer[];
+  players?: MiniCourtPlayer[];
   interactive?: boolean;
   onCourtClick?: () => void;
   className?: string;

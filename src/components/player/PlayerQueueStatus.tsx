@@ -5,8 +5,26 @@ import { useEffect, useState } from "react";
 import { Activity, CheckCircle2, Clock3, RefreshCw, UsersRound } from "lucide-react";
 import { playerApi } from "@/services/api";
 import type { PlayerQueueStatus as PlayerQueueStatusData } from "@/types/pickleball";
+import { MiniPickleballCourt, type MiniCourtPlayer } from "@/components/court/MiniPickleballCourt";
 
 const REFRESH_MS = 15_000;
+
+function playersForMiniCourt(court: PlayerQueueStatusData["active_courts"][number]): MiniCourtPlayer[] {
+  return [
+    ...court.active_game.team_a.players.map((player, index) => ({
+      id: index + 1,
+      player_id: player.id,
+      side: 0 as const,
+      player: { ...player, wins: 0, losses: 0 },
+    })),
+    ...court.active_game.team_b.players.map((player, index) => ({
+      id: court.active_game.team_a.players.length + index + 1,
+      player_id: player.id,
+      side: 1 as const,
+      player: { ...player, wins: 0, losses: 0 },
+    })),
+  ];
+}
 
 function formatWait(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined) return "Not available yet";
@@ -181,6 +199,51 @@ export default function PlayerQueueStatus({ token }: { token: string }) {
                   </>
                 )}
               </div>
+            )}
+
+            {queue && queue.status !== "pending" && (
+              <section className="mt-8" aria-labelledby="live-courts-heading">
+                <div className="mb-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Live at the club</p>
+                  <h2 id="live-courts-heading" className="mt-1 text-xl font-extrabold text-slate-950">Courts in play</h2>
+                  <p className="mt-1 text-sm text-slate-600">Watch the active rallies while you wait for your turn.</p>
+                </div>
+                {status.active_courts.length > 0 ? (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {status.active_courts.map((court) => {
+                      const players = playersForMiniCourt(court);
+                      const sideA = court.active_game.team_a.players;
+                      const sideB = court.active_game.team_b.players;
+                      const isSingles = sideA.length === 1 && sideB.length === 1;
+
+                      return (
+                        <article key={court.id} className="rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-xs">
+                          <div className="mb-3 flex items-center justify-between gap-3">
+                            <h3 className="truncate text-sm font-bold text-slate-900">{court.name}</h3>
+                            <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+                              {isSingles ? "Singles · 2 players" : "Doubles · 4 players"}
+                            </span>
+                          </div>
+                          <MiniPickleballCourt
+                            courtId={court.id}
+                            status="playing"
+                            players={players}
+                            interactive={false}
+                            className="cursor-default"
+                          />
+                          <p className="mt-3 text-center text-xs font-semibold text-slate-600">
+                            {sideA.map((player) => player.name).join(" & ")} <span className="px-1 text-slate-400">vs</span> {sideB.map((player) => player.name).join(" & ")}
+                          </p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-emerald-900/20 bg-white/70 px-5 py-8 text-center text-sm text-slate-600">
+                    No active rallies right now. Live mini-courts will appear here when a game starts.
+                  </div>
+                )}
+              </section>
             )}
 
             {error && (

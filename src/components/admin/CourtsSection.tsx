@@ -187,9 +187,14 @@ export function CourtsSection({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {court.status === "playing" && game ? (
-                        <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700 ring-1 ring-inset ring-sky-100">
-                          FIRST TO 11
-                        </span>
+                        <>
+                          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-100">
+                            {game.players.length === 2 ? "SINGLES · 2 PLAYERS" : "DOUBLES · 4 PLAYERS"}
+                          </span>
+                          <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700 ring-1 ring-inset ring-sky-100">
+                            FIRST TO 11
+                          </span>
+                        </>
                       ) : court.status === "available" ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
                           OPEN · READY

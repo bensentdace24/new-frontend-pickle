@@ -144,7 +144,16 @@ export interface PlayerQueueStatus {
     position?: number | null;
     estimated_minutes?: number | null;
   } | null;
-  active_courts: { id: number; name: string }[];
+  active_courts: {
+    id: number;
+    name: string;
+    active_game: {
+      id: number;
+      status: "playing";
+      team_a: { players: { id: number; name: string; skill_level: SkillLevel }[] };
+      team_b: { players: { id: number; name: string; skill_level: SkillLevel }[] };
+    };
+  }[];
 }
 
 export interface AnalyticsData {

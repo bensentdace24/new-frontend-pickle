@@ -25,7 +25,7 @@ export default function LoginForm({ message }: { message?: string }) {
       if (!response.ok) {
         throw new Error(result.error || "Unable to sign in.");
       }
-      window.location.assign("/");
+      window.location.assign("/admin");
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to sign in.");
     } finally {

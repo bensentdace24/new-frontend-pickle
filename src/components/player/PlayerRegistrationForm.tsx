@@ -149,7 +149,7 @@ export default function PlayerRegistrationForm() {
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-500">
-            Staff member? <Link href="/" className="font-bold text-emerald-800 underline-offset-4 hover:underline">Go to sign in</Link>
+            Staff member? <Link href="/admin" className="font-bold text-emerald-800 underline-offset-4 hover:underline">Staff sign in</Link>
           </p>
         </section>
       </div>

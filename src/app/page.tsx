@@ -1,7 +1,11 @@
-import ProtectedDashboard from "@/components/admin/ProtectedDashboard";
+import type { Metadata } from "next";
+import PlayerRegistrationForm from "@/components/player/PlayerRegistrationForm";
 
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "Join the Queue | MJ Pickle Hub",
+  description: "Register for a pickleball spot and track your queue status.",
+};
 
-export default async function HomePage() {
-  return <ProtectedDashboard initialTab="dashboard" />;
+export default function HomePage() {
+  return <PlayerRegistrationForm />;
 }

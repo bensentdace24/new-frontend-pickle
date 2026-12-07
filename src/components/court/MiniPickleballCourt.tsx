@@ -69,7 +69,7 @@ export function MiniPickleballCourt({
         result.push({
           id: `p-${gp.player_id}-${idx}`,
           name: gp.player.name,
-          skill: gp.player.skill_level.toUpperCase(),
+          skill: gp.player.skill_level?.toUpperCase() ?? "UNRATED",
           record: `${gp.player.wins}W-${gp.player.losses}L`,
           side: 0,
           slotIndex: idx,
@@ -85,7 +85,7 @@ export function MiniPickleballCourt({
         result.push({
           id: `p-${gp.player_id}-b-${idx}`,
           name: gp.player.name,
-          skill: gp.player.skill_level.toUpperCase(),
+          skill: gp.player.skill_level?.toUpperCase() ?? "UNRATED",
           record: `${gp.player.wins}W-${gp.player.losses}L`,
           side: 1,
           slotIndex: idx,
@@ -711,31 +711,31 @@ export function MiniPickleballCourt({
                   onMouseLeave={() => setHoveredDot(null)}
                   className="cursor-pointer"
                 >
-                  {/* Ground drop shadow under player dot */}
+                  {/* Ground drop shadow under player marker */}
                   <ellipse
                     cx="0"
-                    cy="4.5"
-                    rx="6.2"
-                    ry="2.6"
+                    cy="5.5"
+                    rx={isWarmup ? 6.2 : 8.2}
+                    ry={isWarmup ? 2.6 : 3.2}
                     fill="#020617"
                     opacity={isWarmup ? 0.2 : 0.35}
                   />
-                  {/* Soft ambient team aura */}
+                  {/* Larger team aura keeps each player easy to spot during rallies */}
                   <circle
                     cx="0"
                     cy="0"
-                    r={isWarmup ? 8.5 : 10.5}
+                    r={isWarmup ? 8.5 : 13}
                     fill={haloColor}
-                    opacity={isWarmup ? 0.2 : 0.28}
+                    opacity={isWarmup ? 0.2 : 0.34}
                   />
-                  {/* Pure Crisp Player Dot */}
+                  {/* One bright marker for each player in the active game */}
                   <circle
                     cx="0"
                     cy="0"
-                    r={isWarmup ? 5.2 : 6.4}
+                    r={isWarmup ? 5.2 : 8}
                     fill={coreColor}
                     stroke="#FFFFFF"
-                    strokeWidth="2"
+                    strokeWidth="2.5"
                     opacity={isWarmup ? 0.8 : 1}
                   />
                   {/* Tiny specular highlight inside dot */}

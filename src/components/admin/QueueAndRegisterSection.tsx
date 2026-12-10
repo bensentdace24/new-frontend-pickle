@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type {
   Game,
   JoinQueuePayload,
@@ -18,6 +18,7 @@ import {
   Play,
   QrCode,
   Trophy,
+  Trash2,
   UserPlus,
   X,
 } from "lucide-react";
@@ -157,7 +158,7 @@ export function AddToQueueForm({
               <option value="">Select returning club player...</option>
               {inactiveMembers.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} · {p.skill_level.toUpperCase()} ({p.wins}W-{p.losses}L)
+                  {p.name} · {p.skill_level?.toUpperCase() ?? "UNRATED"} ({p.wins}W-{p.losses}L)
                 </option>
               ))}
             </select>
@@ -200,7 +201,9 @@ export function QueueAndGamesGrid({
   loadingGames,
   busy,
   canAssign,
+  eventQueueCount,
   onAssign,
+  onClearEventQueue,
   onCancelEntry,
   onShowQr,
   onFinishGame,
@@ -211,13 +214,28 @@ export function QueueAndGamesGrid({
   loadingGames: boolean;
   busy: boolean;
   canAssign: boolean;
+  eventQueueCount: number;
   onAssign: () => void;
+  onClearEventQueue: () => void;
   onCancelEntry: (entry: QueueEntry) => void;
   onShowQr: (player: Player) => void;
   onFinishGame: (game: Game) => void;
 }) {
-  const getWaitMinutes = (iso: string) =>
-    Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  const [referenceTime, setReferenceTime] = useState<number | null>(null);
+
+  useEffect(() => {
+    const initialTimer = window.setTimeout(() => setReferenceTime(Date.now()), 0);
+    const refreshTimer = window.setInterval(() => setReferenceTime(Date.now()), 60_000);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(refreshTimer);
+    };
+  }, []);
+
+  const getWaitMinutes = (iso: string) => referenceTime === null
+    ? null
+    : Math.max(1, Math.round((referenceTime - new Date(iso).getTime()) / 60_000));
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -231,15 +249,29 @@ export function QueueAndGamesGrid({
             </span>
           </div>
 
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={busy || !canAssign}
-            onClick={onAssign}
-          >
-            <Play className="h-3.5 w-3.5" />
-            Assign Court
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {eventQueueCount > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={onClearEventQueue}
+                title="Remove all waiting and on-deck players from this event"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                Clear event queue · {eventQueueCount}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={busy || !canAssign}
+              onClick={onAssign}
+            >
+              <Play className="h-3.5 w-3.5" />
+              Assign Court
+            </Button>
+          </div>
         </div>
 
         {loadingQueue && entries.length === 0 ? (
@@ -280,7 +312,7 @@ export function QueueAndGamesGrid({
                       <span>·</span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3 w-3 text-slate-400" />
-                        {getWaitMinutes(entry.joined_at)}m wait
+                        {getWaitMinutes(entry.joined_at) ?? "—"}m wait
                       </span>
                       {entry.player && (
                         <>
@@ -310,7 +342,7 @@ export function QueueAndGamesGrid({
                     variant="ghost"
                     disabled={busy}
                     onClick={() => onCancelEntry(entry)}
-                    title="Remove from queue"
+                    title={entry.event_id ? "Check player out of this event queue" : "Remove from queue"}
                   >
                     <X className="h-4 w-4 text-rose-500" />
                   </Button>

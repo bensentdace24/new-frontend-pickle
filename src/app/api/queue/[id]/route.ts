@@ -8,7 +8,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   if (!/^\d+$/.test(id)) {
     return NextResponse.json({ error: "Invalid queue id." }, { status: 400 });
   }
-  const body = (await request.json()) as { action?: string; player_id?: number };
+  const body = (await request.json()) as { action?: string; player_id?: number; event_id?: number };
   const paths: Record<string, string> = {
     approve: `queue/${id}/approve`,
     reject: `queue/${id}/reject`,
@@ -22,7 +22,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   return proxyLaravelRequest(
     request,
     path,
-    body.action === "link" ? { player_id: body.player_id } : {},
+    body.action === "link" ? { player_id: body.player_id } : body.action === "approve" ? { event_id: body.event_id } : {},
     "POST",
   );
 }

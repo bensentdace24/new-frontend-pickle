@@ -192,7 +192,7 @@ export function CourtsSection({
                             {game.players.length === 2 ? "SINGLES · 2 PLAYERS" : "DOUBLES · 4 PLAYERS"}
                           </span>
                           <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700 ring-1 ring-inset ring-sky-100">
-                            FIRST TO 11
+                            FIRST TO {game.target_score ?? 11}{game.win_by_2 ? " · WIN BY 2" : ""}
                           </span>
                         </>
                       ) : court.status === "available" ? (

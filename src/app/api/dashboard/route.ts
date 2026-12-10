@@ -12,7 +12,9 @@ export async function GET(request: NextRequest) {
     }
 
     const includeDetails = request.nextUrl.searchParams.get("details") === "1";
-    return NextResponse.json(await loadDashboardSnapshot(token, includeDetails));
+    const eventIdValue = request.nextUrl.searchParams.get("event_id");
+    const eventId = eventIdValue && /^\d+$/.test(eventIdValue) ? Number(eventIdValue) : null;
+    return NextResponse.json(await loadDashboardSnapshot(token, includeDetails, eventId));
   } catch (err) {
     const status = err instanceof LaravelApiError ? err.status : 500;
     return NextResponse.json(

@@ -146,6 +146,7 @@ export function UpNextSection({
   busy,
   canStart,
   queueCount,
+  eventAutoQueue,
   onFormMatchup,
   onSmartForm,
   onStart,
@@ -156,6 +157,7 @@ export function UpNextSection({
   busy: boolean;
   canStart: boolean;
   queueCount: number;
+  eventAutoQueue: boolean;
   onFormMatchup: () => void;
   onSmartForm: (matchSize: 2 | 4) => void;
   onStart: (matchup: Matchup) => void;
@@ -174,11 +176,13 @@ export function UpNextSection({
             </span>
           </div>
           <p className="text-xs text-slate-500">
-            Pre-stage skill-balanced 2v2 doubles or 1v1 singles games ready to roll onto the next open court
+            {eventAutoQueue
+              ? "Event players are paired automatically, even while courts are busy. Start the next matchup when a court opens."
+              : "Pre-stage skill-balanced 2v2 doubles or 1v1 singles games ready for the next open court."}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {!eventAutoQueue && <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="secondary"
@@ -206,7 +210,7 @@ export function UpNextSection({
             <UserPlus className="h-3.5 w-3.5" />
             Manual Builder
           </Button>
-        </div>
+        </div>}
       </div>
 
       {loading && matchups.length === 0 ? (
@@ -215,7 +219,9 @@ export function UpNextSection({
         <div className="mt-4 flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-4 text-xs text-slate-500">
           <span className="flex items-center gap-2">
             <Users className="h-4 w-4 text-slate-400" />
-            No matchups currently staged on deck. Use Smart Balance or Manual Builder to line up the next game.
+            {eventAutoQueue
+              ? "No 2v2 matchup is waiting yet. Event players will be paired here automatically when four are ready."
+              : "No matchups currently staged on deck. Use Smart Balance or Manual Builder to line up the next game."}
           </span>
         </div>
       ) : (
@@ -256,7 +262,7 @@ export function UpNextSection({
                     onClick={() => onStart(m)}
                     title={
                       canStart
-                        ? "Launch onto open court"
+                      ? "Start on an available event court"
                         : "Wait for an open court"
                     }
                   >

@@ -9,11 +9,13 @@ import type {
   Matchup,
   Player,
   QueueEntry,
+  PickleballEvent,
 } from "@/types/pickleball";
 import {
   authApi,
   courtsApi,
   dashboardApi,
+  eventsApi,
   gamesApi,
   matchupsApi,
   queueApi,
@@ -44,8 +46,11 @@ import {
   HistoryView,
   RankingsView,
 } from "@/components/admin/SubViews";
+import { EventStandingsView } from "@/components/admin/EventStandingsView";
+import { EventPlayPanel } from "@/components/admin/EventPlayPanel";
 import {
   BarChart3,
+  CalendarDays,
   History,
   LayoutDashboard,
   RefreshCw,
@@ -55,7 +60,7 @@ import {
 
 const POLL_MS = 5 * 60 * 1000;
 
-export type DashboardTab = "dashboard" | "rankings" | "history" | "analytics";
+export type DashboardTab = "dashboard" | "events" | "rankings" | "history" | "analytics";
 
 interface Notice {
   type: "success" | "error";
@@ -103,6 +108,8 @@ export default function AdminDashboard({
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [autoSync, setAutoSync] = useState(true);
   const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
+  const [events, setEvents] = useState<PickleballEvent[]>([]);
+  const [activeEventId, setActiveEventId] = useState<number | null>(null);
   const [detailsLoaded, setDetailsLoaded] = useState(initialTab !== "dashboard");
 
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -116,9 +123,17 @@ export default function AdminDashboard({
   const [approveTarget, setApproveTarget] = useState<QueueEntry | null>(null);
   const [qrFor, setQrFor] = useState<Player | null>(null);
 
-  const refreshAll = useCallback(async (includeDetails = false) => {
+  const syncEvents = useCallback((nextEvents: PickleballEvent[]) => {
+    setEvents(nextEvents);
+    setActiveEventId((current) => {
+      const currentIsActive = nextEvents.some((event) => event.id === current && event.status === "active");
+      return currentIsActive ? current : nextEvents.find((event) => event.status === "active")?.id ?? null;
+    });
+  }, []);
+
+  const refreshAll = useCallback(async (includeDetails = false, requestedEventId?: number | null) => {
     try {
-      const fresh = await dashboardApi.snapshot(includeDetails);
+      const fresh = await dashboardApi.snapshot(includeDetails, requestedEventId === undefined ? activeEventId : requestedEventId);
       setSnapshot((previous) => {
         if (includeDetails) {
           return fresh;
@@ -162,17 +177,32 @@ export default function AdminDashboard({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeEventId]);
+
+  useEffect(() => {
+    let mounted = true;
+    void eventsApi.list().then((fresh) => {
+      if (!mounted) return;
+      syncEvents(fresh);
+      const selectedActiveId = fresh.find((event) => event.id === activeEventId && event.status === "active")?.id
+        ?? fresh.find((event) => event.status === "active")?.id
+        ?? null;
+      void refreshAll(false, selectedActiveId);
+    }).catch((error) => {
+      if (mounted) setNotice({ type: "error", text: error instanceof Error ? error.message : "Could not load events." });
+    });
+    return () => { mounted = false; };
+  }, [activeEventId, refreshAll, syncEvents]);
 
   useEffect(() => {
     if (!initialSnapshot) {
-      refreshAll();
+      void Promise.resolve().then(() => refreshAll());
     }
   }, [initialSnapshot, refreshAll]);
 
   useEffect(() => {
     if (!detailsLoaded) {
-      refreshAll(true).then(() => setDetailsLoaded(true));
+      void Promise.resolve().then(() => refreshAll(true)).then(() => setDetailsLoaded(true));
     }
   }, [detailsLoaded, refreshAll]);
 
@@ -185,8 +215,21 @@ export default function AdminDashboard({
   const availableCourts = snapshot.courts.filter(
     (c) => c.status === "available",
   );
-  const eligible = snapshot.queue;
-  const canAssign = availableCourts.length > 0 && eligible.length >= 2;
+  const eligible = snapshot.queue.filter((entry) => entry.status === "waiting");
+  const eventQueueCount = activeEventId === null
+    ? 0
+    : snapshot.queue.filter((entry) => entry.event_id === activeEventId && (entry.status === "waiting" || entry.status === "called")).length;
+  const selectedEvent = events.find((event) => event.id === activeEventId);
+  const legacyEventId = events.find((event) => event.name.trim().toLowerCase() === "legacy event")?.id;
+  const dailyHistoryGames = snapshot.finishedGames.filter((game) =>
+    game.event_id === null || game.event_id === undefined || game.event_id === legacyEventId,
+  );
+  const activeEventGames = snapshot.activeGames.filter((game) => game.event_id === activeEventId).length;
+  const canStartNextMatchup = availableCourts.length > 0
+    && activeEventId !== null
+    && selectedEvent !== undefined
+    && activeEventGames < selectedEvent.court_count;
+  const canAssign = availableCourts.length > 0 && eligible.length >= 2 && activeEventId !== null;
 
   async function run(
     action: () => Promise<unknown>,
@@ -227,6 +270,7 @@ export default function AdminDashboard({
       () =>
         gamesApi.assign({
           court_id: courtId,
+          event_id: activeEventId!,
           assignments,
         }),
       "Match assigned — live rally started on court!",
@@ -241,6 +285,30 @@ export default function AdminDashboard({
       `Queue #${cancelTarget.queue_number} removed.`,
     );
     setCancelTarget(null);
+  }
+
+  function handleCancelQueueEntry(entry: QueueEntry) {
+    if (entry.event_id !== null && entry.event_id !== undefined) {
+      void run(
+        () => queueApi.cancel(entry.id),
+        `${entry.player?.name ?? "Player"} removed from this event queue.`,
+      );
+      return;
+    }
+
+    setCancelTarget(entry);
+  }
+
+  async function clearActiveEventQueue() {
+    if (!activeEventId || eventQueueCount === 0) return;
+    const eventName = selectedEvent?.name ?? "this event";
+    if (!window.confirm(`Remove all ${eventQueueCount} waiting and on-deck players from ${eventName}? Players in active games and completed game history will stay untouched.`)) {
+      return;
+    }
+    await run(
+      () => eventsApi.clearQueue(activeEventId),
+      "Cleared the event queue. Players in active games and completed history were left alone.",
+    );
   }
 
   async function confirmFinish(
@@ -269,7 +337,10 @@ export default function AdminDashboard({
     setBusy(true);
     setNotice(null);
     try {
-      const entry = await queueApi.join(data);
+      if (!activeEventId) {
+        throw new Error("Select an active event before checking a player into the queue.");
+      }
+      const entry = await queueApi.join({ ...data, event_id: activeEventId });
       await refreshAll();
       setNotice({
         type: "success",
@@ -300,7 +371,7 @@ export default function AdminDashboard({
 
   async function handleApprove(entryId: number) {
     await run(
-      () => queueApi.approve(entryId),
+      () => queueApi.approve(entryId, activeEventId),
       "Walk-in approved — added to live waiting queue.",
     );
   }
@@ -325,15 +396,23 @@ export default function AdminDashboard({
   }
 
   async function handleSmartForm(matchSize: 2 | 4) {
+    if (!activeEventId) {
+      setNotice({ type: "error", text: "Activate and select an event before forming a smart matchup." });
+      return;
+    }
     await run(
-      () => matchupsApi.smartForm(matchSize),
+      () => matchupsApi.smartForm(matchSize, activeEventId),
       `Smart ${matchSize === 2 ? "1v1 Singles" : "2v2 Doubles"} balanced matchup formed!`,
     );
   }
 
   async function handleStartMatchup(matchup: Matchup, courtId?: number) {
+    if (!activeEventId) {
+      setNotice({ type: "error", text: "Activate an event before starting new games." });
+      return;
+    }
     await run(
-      () => matchupsApi.start(matchup.id, courtId),
+      () => matchupsApi.start(matchup.id, activeEventId, courtId),
       "On-deck matchup launched onto open court!",
     );
   }
@@ -436,6 +515,7 @@ export default function AdminDashboard({
             {(
               [
                 ["dashboard", "Court Floor", LayoutDashboard],
+                ["events", "Events", CalendarDays],
                 ["rankings", "Rankings", Trophy],
                 ["history", "History", History],
                 ["analytics", "Analytics", BarChart3],
@@ -446,9 +526,7 @@ export default function AdminDashboard({
                 type="button"
                 onClick={() => {
                   setActiveTab(tabKey);
-                  if (tabKey !== "dashboard") {
-                    void refreshAll(true);
-                  }
+                  void refreshAll(tabKey !== "dashboard");
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                   activeTab === tabKey
@@ -461,6 +539,25 @@ export default function AdminDashboard({
               </button>
             ))}
           </nav>
+
+          <label className="flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 text-xs font-semibold text-emerald-50/85">
+            Active event
+            <select
+              value={activeEventId ?? ""}
+              onChange={(event) => {
+                const nextEventId = Number(event.target.value) || null;
+                setActiveEventId(nextEventId);
+                void refreshAll(false, nextEventId);
+              }}
+              className="max-w-52 bg-transparent text-xs font-bold text-white outline-none [&>option]:text-slate-900"
+              aria-label="Choose active event for new games"
+            >
+              <option value="">None selected</option>
+              {events.filter((event) => event.status === "active").map((event) => (
+                <option key={event.id} value={event.id}>{event.name}</option>
+              ))}
+            </select>
+          </label>
 
           {/* Auto-Sync Control + Staff Switcher */}
           <div className="flex items-center gap-2.5">
@@ -573,7 +670,9 @@ export default function AdminDashboard({
         )}
 
         {/* Active View Switcher */}
-        {activeTab === "rankings" ? (
+        {activeTab === "events" ? (
+          <EventStandingsView activeEventId={activeEventId} onEventsChanged={syncEvents} />
+        ) : activeTab === "rankings" ? (
           <RankingsView
             players={snapshot.players}
             busy={busy}
@@ -586,7 +685,7 @@ export default function AdminDashboard({
             }
           />
         ) : activeTab === "history" ? (
-          <HistoryView games={snapshot.finishedGames} />
+          <HistoryView games={dailyHistoryGames} />
         ) : activeTab === "analytics" ? (
           <AnalyticsView analytics={snapshot.analytics} />
         ) : (
@@ -624,36 +723,49 @@ export default function AdminDashboard({
               }
             />
 
-            {/* 3. Up Next On-Deck Matchups Builder */}
+            {/* 3. Event check-in, queue fairness, rounds, and substitutions */}
+            <EventPlayPanel
+              eventId={activeEventId}
+              players={snapshot.players}
+              queue={snapshot.queue}
+              games={snapshot.activeGames}
+              onRefresh={() => refreshAll(true)}
+              onManualAssign={() => openAssign(null)}
+            />
+
+            {/* 4. Up Next On-Deck Matchups Builder */}
             <UpNextSection
               matchups={snapshot.upNext}
               loading={loading}
               busy={busy}
-              canStart={availableCourts.length > 0}
+              canStart={canStartNextMatchup}
               queueCount={eligible.length}
+              eventAutoQueue={activeEventId !== null}
               onFormMatchup={() => setFormMatchup(true)}
               onSmartForm={handleSmartForm}
               onStart={(m) => handleStartMatchup(m)}
               onCancel={handleCancelMatchup}
             />
 
-            {/* 4. Register Walk-In / Returning Player Form */}
+            {/* 5. Register Walk-In / Returning Player Form */}
             <AddToQueueForm
               busy={busy}
               players={snapshot.players}
               onJoin={handleAddToQueue}
             />
 
-            {/* 5. Waiting Queue + Active Matches Feed */}
+            {/* 6. Waiting Queue + Active Matches Feed */}
             <QueueAndGamesGrid
-              entries={snapshot.queue}
+              entries={eligible}
               games={snapshot.activeGames}
               loadingQueue={loading}
               loadingGames={loading}
               busy={busy}
               canAssign={canAssign}
+              eventQueueCount={eventQueueCount}
               onAssign={() => openAssign(null)}
-              onCancelEntry={setCancelTarget}
+              onClearEventQueue={() => void clearActiveEventQueue()}
+              onCancelEntry={handleCancelQueueEntry}
               onShowQr={(p) => setQrFor(p)}
               onFinishGame={setFinishTarget}
             />

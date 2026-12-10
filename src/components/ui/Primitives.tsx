@@ -47,7 +47,7 @@ export function Button({
   );
 }
 
-export function SkillBadge({ skill }: { skill: SkillLevel }) {
+export function SkillBadge({ skill }: { skill: SkillLevel | null }) {
   const styles: Record<SkillLevel, string> = {
     pro: "bg-violet-50 text-violet-700 ring-violet-200",
     advanced: "bg-sky-50 text-sky-700 ring-sky-200",
@@ -58,10 +58,10 @@ export function SkillBadge({ skill }: { skill: SkillLevel }) {
   return (
     <span
       className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ring-1 ring-inset ${
-        styles[skill] ?? styles.intermediate
+        skill ? styles[skill] : "bg-slate-100 text-slate-600 ring-slate-200"
       }`}
     >
-      {skill}
+      {skill ?? "Unrated"}
     </span>
   );
 }

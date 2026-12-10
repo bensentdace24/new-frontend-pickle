@@ -423,10 +423,10 @@ export function FinishGameModal({
   onClose: () => void;
 }) {
   const [scoreA, setScoreA] = useState<number>(
-    game.team_a_score > 0 ? game.team_a_score : 11,
+    game.team_a_score > 0 ? game.team_a_score : game.target_score ?? 11,
   );
   const [scoreB, setScoreB] = useState<number>(
-    game.team_b_score > 0 ? game.team_b_score : 7,
+    game.team_b_score > 0 ? game.team_b_score : Math.max(0, (game.target_score ?? 11) - 4),
   );
   const [requeueIds, setRequeueIds] = useState<number[]>(() =>
     game.players.map((gp) => gp.player_id),
@@ -434,6 +434,25 @@ export function FinishGameModal({
 
   const sideA = game.players.filter((p) => p.side === 0);
   const sideB = game.players.filter((p) => p.side === 1);
+  const targetScore = game.target_score ?? 11;
+  const scoreWinner = Math.max(scoreA, scoreB);
+  const scoreLoser = Math.min(scoreA, scoreB);
+  const isFinalScore = scoreWinner >= targetScore && (
+    game.win_by_2
+      ? scoreWinner - scoreLoser >= 2
+      : scoreWinner === targetScore && scoreLoser < targetScore
+  );
+  const quickPresets = [
+    [targetScore, targetScore - 4],
+    [targetScore, targetScore - 2],
+    [targetScore + 1, targetScore - 1],
+    [targetScore - 4, targetScore],
+    [targetScore - 2, targetScore],
+  ].filter(([a, b]) => a >= 0 && b >= 0 && Math.max(a, b) >= targetScore && (
+    game.win_by_2
+      ? Math.abs(a - b) >= 2
+      : Math.max(a, b) === targetScore && Math.min(a, b) < targetScore
+  ));
 
   const toggleRequeue = (pid: number) => {
     setRequeueIds((prev) =>
@@ -452,7 +471,7 @@ export function FinishGameModal({
                 Finish Match · {game.court_name}
               </h2>
               <p className="text-xs text-slate-500">
-                Record official pickleball score &amp; auto-rotate players back to queue
+                First to {game.target_score ?? 11}{game.win_by_2 ? " with a two-point lead" : ""}. Record the official score and rotate players back to the queue.
               </p>
             </div>
           </div>
@@ -504,7 +523,7 @@ export function FinishGameModal({
                 <input
                   type="number"
                   min={0}
-                  max={99}
+                  max={999}
                   value={scoreA}
                   onChange={(e) => setScoreA(Math.max(0, Number(e.target.value)))}
                   className="w-16 rounded-xl border border-slate-300 bg-white py-1.5 text-center font-mono text-2xl font-bold text-slate-900"
@@ -543,7 +562,7 @@ export function FinishGameModal({
                 <input
                   type="number"
                   min={0}
-                  max={99}
+                  max={999}
                   value={scoreB}
                   onChange={(e) => setScoreB(Math.max(0, Number(e.target.value)))}
                   className="w-16 rounded-xl border border-slate-300 bg-white py-1.5 text-center font-mono text-2xl font-bold text-slate-900"
@@ -564,13 +583,7 @@ export function FinishGameModal({
             <span className="mr-1 text-xs font-medium text-slate-400">
               Quick presets:
             </span>
-            {[
-              [11, 7],
-              [11, 9],
-              [12, 10],
-              [9, 11],
-              [6, 11],
-            ].map(([a, b]) => (
+            {quickPresets.map(([a, b]) => (
               <button
                 key={`${a}-${b}`}
                 type="button"
@@ -584,6 +597,7 @@ export function FinishGameModal({
               </button>
             ))}
           </div>
+          {!isFinalScore && <p className="text-xs font-medium text-rose-700">Enter a winning score for this event: {game.win_by_2 ? `reach ${targetScore} and lead by 2` : `one team reaches ${targetScore}` }.</p>}
 
           {/* Re-Queue Checkboxes */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
@@ -644,7 +658,7 @@ export function FinishGameModal({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="success" disabled={busy}>
+            <Button type="submit" variant="success" disabled={busy || !isFinalScore}>
               <Check className="h-4 w-4" />
               {busy ? "Saving Result..." : "Complete & Free Court"}
             </Button>

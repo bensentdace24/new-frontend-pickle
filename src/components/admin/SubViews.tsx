@@ -73,7 +73,7 @@ export function RankingsView({
                           : "bg-orange-100 text-orange-800"
                     }`}
                   >
-                    #{idx + 1}
+                    #{p.rank ?? idx + 1}
                   </span>
                   <SkillBadge skill={p.skill_level} />
                 </div>
@@ -91,7 +91,7 @@ export function RankingsView({
                   </span>
                 </div>
                 <p className="mt-3 text-xs font-semibold text-slate-500">
-                  Point differential <span className="font-mono text-emerald-800">{formatPointDiff(p.point_diff)}</span>
+                  Average gap <span className="font-mono text-emerald-800">{p.average_point_gap?.toFixed(2) ?? "—"}</span> · Allowed <span className="font-mono text-slate-700">{p.average_points_allowed?.toFixed(2) ?? "—"}</span> · {p.games_played ?? total} games
                 </p>
               </div>
             );
@@ -133,7 +133,7 @@ export function RankingsView({
           </div>
         </div>
 
-        <p className="mb-3 text-xs text-slate-500">Ties in win rate are broken by total point differential (points scored minus points allowed).</p>
+        <p className="mb-3 text-xs text-slate-500">Ranked by win rate, then average point gap per game, then average points allowed per game. Complete ties share a rank.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
@@ -142,7 +142,9 @@ export function RankingsView({
                 <th className="py-3 pr-4">Player</th>
                 <th className="py-3 pr-4">Tier</th>
                 <th className="py-3 pr-4">Record</th>
-                <th className="py-3 pr-4">Point Diff</th>
+                <th className="py-3 pr-4">Avg Gap / Game</th>
+                <th className="py-3 pr-4">Avg Allowed</th>
+                <th className="py-3 pr-4">Games</th>
                 <th className="py-3 pr-4">Win %</th>
                 <th className="py-3 pr-4">Status</th>
                 <th className="py-3 text-right">Actions</th>
@@ -167,8 +169,10 @@ export function RankingsView({
                       {p.wins}W - {p.losses}L - {p.draws}D
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs font-bold text-emerald-800">
-                      {formatPointDiff(p.point_diff)}
+                      {p.average_point_gap === undefined ? "—" : `${p.average_point_gap > 0 ? "+" : ""}${p.average_point_gap.toFixed(2)}`}
                     </td>
+                    <td className="py-3 pr-4 font-mono text-xs text-slate-700">{p.average_points_allowed?.toFixed(2) ?? "—"}</td>
+                    <td className="py-3 pr-4 font-mono text-xs text-slate-700">{p.games_played ?? total}</td>
                     <td className="py-3 pr-4">
                       <div className="flex items-center gap-2">
                         <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-100">
@@ -228,16 +232,45 @@ export function RankingsView({
 /* -------------------------------------------------------------------------- */
 /* 2. Completed Match History View                                            */
 /* -------------------------------------------------------------------------- */
+function formatHistoryTime(value?: string | null): string | null {
+  if (!value) return null;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return date.toLocaleTimeString("en-PH", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Manila",
+  });
+}
+
+function formatElapsedMatchDuration(startedAt?: string, finishedAt?: string | null): string | null {
+  if (!startedAt || !finishedAt) return null;
+
+  const elapsedMilliseconds = Date.parse(finishedAt) - Date.parse(startedAt);
+  if (!Number.isFinite(elapsedMilliseconds) || elapsedMilliseconds < 0) return null;
+
+  const elapsedSeconds = Math.round(elapsedMilliseconds / 1000);
+  const minutes = Math.floor(elapsedSeconds / 60);
+  const seconds = elapsedSeconds % 60;
+
+  if (minutes === 0) return `${seconds} sec`;
+  if (seconds === 0) return `${minutes} min`;
+
+  return `${minutes} min ${seconds} sec`;
+}
+
 export function HistoryView({ games }: { games: Game[] }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
       <div className="mb-5 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
-            Completed Match History
+            Daily Play History
           </h2>
           <p className="text-xs text-slate-500">
-            Official recorded pickleball scores, court assignments, and winning teams
+            Regular daily-play matches only. Event match history stays with its event, even after it ends.
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 font-mono text-xs font-bold text-slate-700">
@@ -256,6 +289,9 @@ export function HistoryView({ games }: { games: Game[] }) {
             const sideB = g.players.filter((p) => p.side === 1);
             const aWon = g.team_a_score > g.team_b_score;
             const bWon = g.team_b_score > g.team_a_score;
+            const startedAt = formatHistoryTime(g.started_at);
+            const finishedAt = formatHistoryTime(g.finished_at);
+            const elapsedDuration = formatElapsedMatchDuration(g.started_at, g.finished_at);
 
             return (
               <div
@@ -263,18 +299,16 @@ export function HistoryView({ games }: { games: Game[] }) {
                 className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 hover:bg-slate-50/50"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                     <span className="font-bold text-slate-800">
                       {g.court_name}
                     </span>
-                    <span>·</span>
-                    <span>
-                      {g.finished_at
-                        ? new Date(g.finished_at).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "Completed"}
+                    {(startedAt || finishedAt) && <span aria-hidden="true">·</span>}
+                    <span>{startedAt && finishedAt ? `${startedAt}–${finishedAt}` : finishedAt ?? "Completed"}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      {elapsedDuration ?? "Duration unavailable"}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-sm">

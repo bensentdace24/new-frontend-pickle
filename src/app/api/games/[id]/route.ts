@@ -24,5 +24,18 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
     }, "POST");
   }
 
+  if (body.action === "substitute") {
+    return proxyLaravelRequest(request, `games/${id}/substitutions`, {
+      outgoing_player_id: body.outgoing_player_id,
+      incoming_queue_id: body.incoming_queue_id,
+      continue_if_started: body.continue_if_started ?? false,
+      reason: body.reason,
+    }, "POST");
+  }
+
+  if (body.action === "cancel") {
+    return proxyLaravelRequest(request, `games/${id}/cancel`, {}, "POST");
+  }
+
   return NextResponse.json({ error: "Unsupported game action." }, { status: 400 });
 }

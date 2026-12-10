@@ -74,12 +74,13 @@ export function normalizeQueueEntry(value: unknown, rankingById: Map<number, Row
   const entry = row(value);
   const playerRow = row(entry.player);
   const playerId = number(playerRow.id ?? entry.player_id);
-  const status = entry.status === "called" ? "waiting" : String(entry.status ?? "waiting");
+  const status = String(entry.status ?? "waiting");
 
   return {
     id: number(entry.id),
     queue_number: number(entry.queue_number),
     player_id: playerId,
+    event_id: entry.event_id === null || entry.event_id === undefined ? null : number(entry.event_id),
     match_type: entry.match_type === "singles" || entry.match_type === "doubles" ? entry.match_type : "any",
     status: status as QueueEntry["status"],
     joined_at: String(entry.joined_at ?? ""),
@@ -111,6 +112,9 @@ export function normalizeGame(value: unknown, rankingById: Map<number, Row> = ne
   return {
     id: number(game.id),
     court_id: number(court.id ?? game.court_id),
+    event_id: number(game.event_id),
+    target_score: number(game.target_score, 11),
+    win_by_2: game.win_by_2 === true,
     court_name: typeof court.name === "string" ? court.name : undefined,
     status: game.status === "playing" ? "playing" : "finished",
     duration_minutes: game.duration_minutes === null ? null : number(game.duration_minutes),
@@ -225,7 +229,9 @@ export function createDashboardSnapshot(
     pro: 0,
   };
   for (const player of players) {
-    skillBreakdown[player.skill_level] += 1;
+    if (player.skill_level) {
+      skillBreakdown[player.skill_level] += 1;
+    }
   }
 
   const waitingMinutes = activeEntries.map((entry) => Math.max(0, (Date.now() - Date.parse(entry.joined_at)) / 60_000)).filter(Number.isFinite);

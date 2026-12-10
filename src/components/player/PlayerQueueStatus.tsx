@@ -246,6 +246,21 @@ export default function PlayerQueueStatus({ token }: { token: string }) {
               </section>
             )}
 
+            {status.event_history && (
+              <section className="mt-8" aria-labelledby="event-history-heading">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-800">Read only</p>
+                <h2 id="event-history-heading" className="mt-1 text-xl font-extrabold text-slate-950">{status.event_history.event_name ?? "Event"} match history</h2>
+                <div className="mt-3 divide-y divide-slate-100 rounded-2xl border border-emerald-900/10 bg-white px-4">
+                  {status.event_history.games.map((game) => <article key={game.id} className="py-3 text-sm">
+                    <p className="font-bold text-slate-900">Game {game.game_number} · {game.court.name} · {game.status}</p>
+                    <p className="mt-1 text-slate-700">{game.team_a.players.map((entry) => entry.name).join(" & ")} {game.team_a.points ?? "—"} vs {game.team_b.points ?? "—"} {game.team_b.players.map((entry) => entry.name).join(" & ")}</p>
+                    <p className="mt-1 text-xs text-slate-500">{game.started_at ? new Date(game.started_at).toLocaleString() : "Start unavailable"} – {game.ended_at ? new Date(game.ended_at).toLocaleString() : "End unavailable"}</p>
+                  </article>)}
+                  {status.event_history.games.length === 0 && <p className="py-4 text-sm text-slate-500">No completed or cancelled games yet.</p>}
+                </div>
+              </section>
+            )}
+
             {error && (
               <p role="status" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 Couldn’t refresh just now. Showing your last saved status. {error}
